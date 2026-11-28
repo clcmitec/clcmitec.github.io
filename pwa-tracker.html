@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>MITEC Casual Labour — App Install & Admin Tracker</title>
+  <title>MITEC Casual Labour — App Install & Live Activity Tracker</title>
 
   <link rel="icon" href="https://mitec.com.my/static/img/logos/logo-footer.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,6 +27,8 @@
       --mitec-accent: #0f4a82;
       --ok: #10B981;
       --ok-bg: rgba(16, 185, 129, 0.1);
+      --live: #2563EB;
+      --live-bg: rgba(37, 99, 235, 0.1);
       --danger: #EF4444;
       --danger-bg: rgba(239, 68, 68, 0.1);
       --radius: 16px;
@@ -314,15 +316,14 @@
       max-width: 340px;
     }
 
-    /* FILTER TABS */
+    /* TWO-TAB SWITCHER */
     .filter-tabs {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
-      padding: 12px 20px;
+      padding: 12px 16px;
       background: #f8fafc;
       border-bottom: 1px solid var(--outline);
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
     }
 
     .filter-tab {
@@ -330,24 +331,31 @@
       background: #ffffff;
       color: var(--muted);
       font-family: var(--font);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
-      padding: 7px 14px;
-      border-radius: 999px;
+      padding: 10px 12px;
+      border-radius: 10px;
       cursor: pointer;
-      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       transition: 0.2s ease;
-    }
-
-    .filter-tab:hover {
-      border-color: var(--mitec-blue);
-      color: var(--mitec-blue);
     }
 
     .filter-tab.active {
       background: var(--mitec-blue);
       color: #ffffff;
       border-color: var(--mitec-blue);
+      box-shadow: 0 4px 10px rgba(27, 54, 93, 0.16);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10B981;
+      display: inline-block;
     }
 
     /* WORKER CARD ROWS WITH AVATAR */
@@ -425,9 +433,9 @@
       flex-shrink: 0;
     }
 
-    .pill.offline {
-      background: #eef2f7;
-      color: var(--muted);
+    .pill.recent {
+      background: var(--live-bg);
+      color: var(--live);
     }
 
     .empty-state {
@@ -480,16 +488,20 @@
     <div id="trackerDashboard">
       <div class="hero-bar">
         <div>
-          <h2>Installed Casual Labour Devices</h2>
-          <p id="adminIdentityText">Authenticated Admin Session</p>
+          <h2>Installed &amp; Active Casual Labour Apps</h2>
+          <p id="adminIdentityText">Authenticated Admin Session • Live Sync</p>
         </div>
-        <button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);" id="refreshBtn">Refresh Data</button>
+        <button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);" id="refreshBtn">Refresh</button>
       </div>
 
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-val" id="statTotalInstalled">0</div>
-          <div class="stat-lbl">Installed Devices</div>
+          <div class="stat-lbl">Installed Apps</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statRecent3h">0</div>
+          <div class="stat-lbl">App Logins (3h)</div>
         </div>
         <div class="stat-card">
           <div class="stat-val" id="statAndroidCount">0</div>
@@ -499,29 +511,28 @@
           <div class="stat-val" id="statIosCount">0</div>
           <div class="stat-lbl">iOS PWA</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-val" id="statOtherCount">0</div>
-          <div class="stat-lbl">Other / Desktop</div>
-        </div>
       </div>
 
       <div class="list-card">
         <div class="list-toolbar">
-          <h3>Worker Device Registry</h3>
+          <h3>Live App Activity</h3>
           <div class="search-wrap">
-            <input type="search" id="searchInput" placeholder="Search name, MyKAD/Passport, or platform...">
+            <input type="search" id="searchInput" placeholder="Search name, ID, or platform...">
           </div>
         </div>
 
-        <!-- FILTER TABS -->
+        <!-- TWO TABS: INSTALLED APPS vs APP LOGINS IN LAST 3 HRS -->
         <div class="filter-tabs" id="filterTabs">
-          <button type="button" class="filter-tab active" data-filter="all">All (<span id="tabCountAll">0</span>)</button>
-          <button type="button" class="filter-tab" data-filter="installed">Installed (<span id="tabCountInstalled">0</span>)</button>
-          <button type="button" class="filter-tab" data-filter="not_installed">Not Installed (<span id="tabCountNotInstalled">0</span>)</button>
+          <button type="button" class="filter-tab active" data-filter="installed">
+            Installed Apps (<span id="tabCountInstalled">0</span>)
+          </button>
+          <button type="button" class="filter-tab" data-filter="recent_3h">
+            <span class="live-dot"></span> App Logins 3h (<span id="tabCountRecent">0</span>)
+          </button>
         </div>
 
         <div class="worker-list" id="workerList">
-          <div class="empty-state">Loading installed worker records...</div>
+          <div class="empty-state">Syncing live data from Realtime Database...</div>
         </div>
       </div>
     </div>
@@ -546,6 +557,8 @@
       "+60120000002"
     ];
 
+    const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
@@ -568,7 +581,8 @@
     let confirmationResult = null;
     let recaptchaVerifier = null;
     let allWorkers = [];
-    let activeFilter = "all";
+    let activeFilter = "installed";
+    let profileRef = null;
 
     function showAuthStatus(msg, isOk = false) {
       authStatus.textContent = msg;
@@ -649,11 +663,15 @@
     });
 
     signOutBtn.addEventListener("click", async () => {
+      if (profileRef) {
+        profileRef.off();
+        profileRef = null;
+      }
       await auth.signOut();
     });
 
     document.getElementById("refreshBtn").addEventListener("click", () => {
-      loadTrackerData();
+      renderWorkerList(searchInput.value.trim().toLowerCase());
     });
 
     searchInput.addEventListener("input", () => {
@@ -681,9 +699,13 @@
         authCard.style.display = "none";
         trackerDashboard.style.display = "block";
         signOutBtn.style.display = "inline-block";
-        document.getElementById("adminIdentityText").textContent = `Signed in as ${user.phoneNumber}`;
-        loadTrackerData();
+        document.getElementById("adminIdentityText").textContent = `Signed in as ${user.phoneNumber} • Live Sync`;
+        subscribeTrackerData();
       } else {
+        if (profileRef) {
+          profileRef.off();
+          profileRef = null;
+        }
         if (user && !user.isAnonymous) {
           showAuthStatus("This phone number is not authorized as an admin.");
           auth.signOut();
@@ -714,63 +736,65 @@
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     }
 
-    async function loadTrackerData() {
-      workerList.innerHTML = `<div class="empty-state">Syncing live data from Realtime Database...</div>`;
+    function subscribeTrackerData() {
+      if (profileRef) profileRef.off();
+      profileRef = rtdb.ref("casual_labour_profile");
 
-      try {
-        const profileSnap = await rtdb.ref("casual_labour_profile").once("value");
+      profileRef.on("value", (profileSnap) => {
         const profileMap = profileSnap.val() || {};
+        const now = Date.now();
 
         const records = Object.entries(profileMap).map(([docNo, prof]) => {
           const p = prof || {};
           const installed = Boolean(p.pwa_installed || p.pwa_platform || p.pwa_updated_at);
-          const platform = p.pwa_platform || (installed ? "Installed" : "Not Installed");
-          const modeLabel = p.pwa_last_seen_mode === "standalone_app" ? "App Launch" : (p.pwa_last_seen_mode === "browser_install_event" ? "Installed" : "");
+          const appActivityMs = p.pwa_updated_at ? new Date(p.pwa_updated_at).getTime() : 0;
+          const isAppActive3h = installed && appActivityMs > 0 && (now - appActivityMs) <= THREE_HOURS_MS;
+          const platform = p.pwa_platform || (installed ? "PWA" : "Not Installed");
 
           return {
             docNo: p.doc_no || docNo,
             name: p.name_mykad || p.full_name || "Unnamed Worker",
             photo: convertToDirectImage(p.photo_link || p.photo || p.avatar || ""),
             installed,
-            platform,
-            modeLabel,
-            lastSeen: p.pwa_updated_at || ""
+            isAppActive3h,
+            appActivityMs,
+            platform
           };
         });
 
-        // Sort installed devices first, then alphabetically by name
-        records.sort((a, b) => {
-          if (a.installed !== b.installed) return a.installed ? -1 : 1;
-          return a.name.localeCompare(b.name);
-        });
+        // Sort most recent app open/install first
+        records.sort((a, b) => b.appActivityMs - a.appActivityMs);
 
         allWorkers = records;
 
         const installedList = records.filter(w => w.installed);
+        const recentAppList = records.filter(w => w.isAppActive3h);
         const androidCount = installedList.filter(w => w.platform === "Android").length;
         const iosCount = installedList.filter(w => w.platform === "iOS").length;
-        const otherCount = installedList.length - androidCount - iosCount;
 
         document.getElementById("statTotalInstalled").textContent = installedList.length;
+        document.getElementById("statRecent3h").textContent = recentAppList.length;
         document.getElementById("statAndroidCount").textContent = androidCount;
         document.getElementById("statIosCount").textContent = iosCount;
-        document.getElementById("statOtherCount").textContent = otherCount;
 
-        document.getElementById("tabCountAll").textContent = records.length;
         document.getElementById("tabCountInstalled").textContent = installedList.length;
-        document.getElementById("tabCountNotInstalled").textContent = records.length - installedList.length;
+        document.getElementById("tabCountRecent").textContent = recentAppList.length;
 
         renderWorkerList(searchInput.value.trim().toLowerCase());
-      } catch (err) {
+      }, (err) => {
         console.error("Tracker load error:", err);
         workerList.innerHTML = `<div class="empty-state" style="color:var(--danger);">Error loading tracker data: ${err.message}</div>`;
-      }
+      });
     }
 
     function renderWorkerList(query) {
+      const now = Date.now();
       const filtered = allWorkers.filter(w => {
         if (activeFilter === "installed" && !w.installed) return false;
-        if (activeFilter === "not_installed" && w.installed) return false;
+        if (activeFilter === "recent_3h") {
+          const stillWithin3h = w.installed && w.appActivityMs > 0 && (now - w.appActivityMs) <= THREE_HOURS_MS;
+          if (!stillWithin3h) return false;
+        }
 
         if (!query) return true;
         return (
@@ -781,7 +805,10 @@
       });
 
       if (!filtered.length) {
-        workerList.innerHTML = `<div class="empty-state">No matching worker records found.</div>`;
+        const emptyMsg = activeFilter === "installed"
+          ? "No installed PWA devices recorded yet."
+          : "No workers opened the installed app in the last 3 hours.";
+        workerList.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
         return;
       }
 
@@ -791,25 +818,33 @@
           ? `<img class="worker-avatar" src="${escapeHtml(w.photo)}" alt="${escapeHtml(w.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;worker-avatar-fallback&quot;>${initials}</div>'">`
           : `<div class="worker-avatar-fallback">${initials}</div>`;
 
+        const timeText = w.appActivityMs ? formatRelativeOrDate(w.appActivityMs) : "";
+        const badgeClass = activeFilter === "recent_3h" ? "pill recent" : "pill";
+
         return `
           <div class="worker-row">
             <div class="worker-left">
               ${avatarHtml}
               <div class="worker-info">
                 <div class="worker-name">${escapeHtml(w.name)}</div>
-                <div class="worker-meta">ID: ${escapeHtml(w.docNo)}${w.modeLabel ? " &bull; " + escapeHtml(w.modeLabel) : ""}${w.lastSeen ? " &bull; " + escapeHtml(formatShortDate(w.lastSeen)) : ""}</div>
+                <div class="worker-meta">ID: ${escapeHtml(w.docNo)}${timeText ? " &bull; Opened " + escapeHtml(timeText) : ""}</div>
               </div>
             </div>
-            <span class="pill ${w.installed ? "" : "offline"}">${escapeHtml(w.platform)}</span>
+            <span class="${badgeClass}">${escapeHtml(w.platform)}</span>
           </div>
         `;
       }).join("");
     }
 
-    function formatShortDate(iso) {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return iso;
-      return d.toLocaleString("en-MY", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function formatRelativeOrDate(ms) {
+      const diffMins = Math.floor((Date.now() - ms) / 60000);
+      if (diffMins < 1) return "Just now";
+      if (diffMins < 60) return `${diffMins} min${diffMins === 1 ? "" : "s"} ago`;
+      const diffHrs = Math.floor(diffMins / 60);
+      if (diffHrs < 3) return `${diffHrs} hr${diffHrs === 1 ? "" : "s"} ago`;
+
+      const d = new Date(ms);
+      return d.toLocaleString("en-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     }
 
     function escapeHtml(str) {
