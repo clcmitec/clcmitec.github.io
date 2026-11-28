@@ -1357,7 +1357,7 @@
 
     // Firebase Configuration for project 'mitec-cl-2027'
     const firebaseConfig = {
-      apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
+      apiKey: "AIzaSyA6dkB3GMqK_6ZukKPlDBhnmdSW-u06oR4",
       authDomain: "mitec-cl-2027.firebaseapp.com",
       databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "mitec-cl-2027",
@@ -1500,6 +1500,13 @@
             }
             localStorage.setItem("mitecWorkerRecord", JSON.stringify(worker));
           }
+        }
+
+        // Sync photo_link to RTDB if worker is on installed PWA so admin tracker displays their photo
+        if (worker.photo_link && isRunningStandalone()) {
+          rtdb.ref("casual_labour_profile/" + cleanDocNo).update({
+            photo_link: worker.photo_link
+          }).catch(() => {});
         }
 
         const res = await fetch(`${APPS_SCRIPT_URL}?action=getTodayAttendance&doc_no=${encodeURIComponent(cleanDocNo)}`);
@@ -1749,6 +1756,7 @@
         const cleanDocNo = normalizeDocNo(rawDoc);
         if (!cleanDocNo) return;
 
+        // Only record installed app launches or install events
         const standalone = isRunningStandalone();
         if (!standalone && sourceEvent !== "appinstalled") return;
 
@@ -1769,6 +1777,10 @@
           pwa_last_seen_mode: standalone ? "standalone_app" : "browser_install_event",
           pwa_updated_at: new Date().toISOString()
         };
+
+        if (worker.photo_link) {
+          payload.photo_link = worker.photo_link;
+        }
 
         await Promise.all([
           db.collection("casual_labour_profile").doc(cleanDocNo).set(payload, { merge: true }),
