@@ -414,16 +414,16 @@
           <div class="stat-lbl">Installed Devices</div>
         </div>
         <div class="stat-card">
-          <div class="stat-val" id="statTotalProfiles">0</div>
-          <div class="stat-lbl">Registered Profiles</div>
-        </div>
-        <div class="stat-card">
           <div class="stat-val" id="statAndroidCount">0</div>
-          <div class="stat-lbl">Android / PWA</div>
+          <div class="stat-lbl">Android PWA</div>
         </div>
         <div class="stat-card">
           <div class="stat-val" id="statIosCount">0</div>
-          <div class="stat-lbl">iOS / Other</div>
+          <div class="stat-lbl">iOS PWA</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statOtherCount">0</div>
+          <div class="stat-lbl">Other / Desktop</div>
         </div>
       </div>
 
@@ -442,15 +442,15 @@
   </div>
 
   <script>
+    // Matched directly to your dashboard.html Firebase config
     const firebaseConfig = {
-      apiKey: "AIzaSyA6dkB3GMqK_6ZukKPlDBhnmdSW-u06oR4",
+      apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
       authDomain: "mitec-cl-2027.firebaseapp.com",
       databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "mitec-cl-2027",
       storageBucket: "mitec-cl-2027.firebasestorage.app",
       messagingSenderId: "42229239032",
-      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d",
-      measurementId: "G-QSCPZBF4YF"
+      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d"
     };
 
     // Replace the 2 placeholder numbers below with your remaining 2 real admin numbers
@@ -604,48 +604,40 @@
       workerList.innerHTML = `<div class="empty-state">Syncing live data from Realtime Database...</div>`;
 
       try {
-        const [installSnap, profileSnap] = await Promise.all([
-          rtdb.ref("app_installs").once("value"),
-          rtdb.ref("casual_labour_profile").once("value").catch(() => null)
-        ]);
+        // Reads exact path written by dashboard.html: casual_labour_profile/{docNo}
+        const profileSnap = await rtdb.ref("casual_labour_profile").once("value");
+        const profileMap = profileSnap.val() || {};
 
-        const installMap = installSnap.val() || {};
-        const profileMap = (profileSnap && profileSnap.val()) || {};
+        const records = Object.entries(profileMap).map(([docNo, prof]) => {
+          const p = prof || {};
+          const installed = Boolean(p.pwa_installed || p.pwa_platform || p.pwa_updated_at);
+          const platform = p.pwa_platform || (installed ? "Installed" : "Not Installed");
+          const modeLabel = p.pwa_last_seen_mode === "standalone_app" ? "App Launch" : (p.pwa_last_seen_mode === "browser_install_event" ? "Installed" : "");
 
-        const allIds = new Set([...Object.keys(installMap), ...Object.keys(profileMap)]);
-        const merged = [];
-
-        allIds.forEach(docNo => {
-          const inst = installMap[docNo] || {};
-          const prof = profileMap[docNo] || {};
-          const installed = Boolean(inst.installed || inst.installed_at || inst.platform || prof.pwa_installed);
-          const platform = inst.platform || inst.os || prof.device_platform || (installed ? "PWA / Mobile" : "Not Installed");
-
-          merged.push({
-            docNo,
-            name: prof.name_mykad || inst.name_mykad || prof.name || inst.name || "Unnamed Worker",
-            phone: prof.phone || inst.phone || "-",
+          return {
+            docNo: p.doc_no || docNo,
+            name: p.name_mykad || "Unnamed Worker",
             installed,
             platform,
-            lastSeen: inst.last_seen || inst.installed_at || prof.updated_at || ""
-          });
+            modeLabel,
+            lastSeen: p.pwa_updated_at || ""
+          };
         });
 
-        merged.sort((a, b) => {
-          if (a.installed !== b.installed) return a.installed ? -1 : 1;
-          return a.name.localeCompare(b.name);
-        });
+        // Sort most recently updated first
+        records.sort((a, b) => new Date(b.lastSeen || 0) - new Date(a.lastSeen || 0));
 
-        allWorkers = merged;
+        allWorkers = records;
 
-        const installedList = merged.filter(w => w.installed);
-        const androidCount = installedList.filter(w => /android|chrome|windows|linux/i.test(w.platform)).length;
-        const iosCount = installedList.length - androidCount;
+        const installedList = records.filter(w => w.installed);
+        const androidCount = installedList.filter(w => w.platform === "Android").length;
+        const iosCount = installedList.filter(w => w.platform === "iOS").length;
+        const otherCount = installedList.length - androidCount - iosCount;
 
         document.getElementById("statTotalInstalled").textContent = installedList.length;
-        document.getElementById("statTotalProfiles").textContent = Object.keys(profileMap).length;
         document.getElementById("statAndroidCount").textContent = androidCount;
         document.getElementById("statIosCount").textContent = iosCount;
+        document.getElementById("statOtherCount").textContent = otherCount;
 
         renderWorkerList(searchInput.value.trim().toLowerCase());
       } catch (err) {
@@ -664,7 +656,7 @@
         : allWorkers;
 
       if (!filtered.length) {
-        workerList.innerHTML = `<div class="empty-state">No matching worker records found.</div>`;
+        workerList.innerHTML = `<div class="empty-state">No installed PWA devices recorded yet. Workers appear here once they install and open the app from their Home Screen.</div>`;
         return;
       }
 
@@ -672,7 +664,7 @@
         <div class="worker-row">
           <div>
             <div class="worker-name">${escapeHtml(w.name)}</div>
-            <div class="worker-meta">ID: ${escapeHtml(w.docNo)} &bull; Tel: ${escapeHtml(w.phone)}${w.lastSeen ? " &bull; " + escapeHtml(formatShortDate(w.lastSeen)) : ""}</div>
+            <div class="worker-meta">ID: ${escapeHtml(w.docNo)}${w.modeLabel ? " &bull; " + escapeHtml(w.modeLabel) : ""}${w.lastSeen ? " &bull; " + escapeHtml(formatShortDate(w.lastSeen)) : ""}</div>
           </div>
           <span class="pill ${w.installed ? "" : "offline"}">${escapeHtml(w.platform)}</span>
         </div>
@@ -682,7 +674,7 @@
     function formatShortDate(iso) {
       const d = new Date(iso);
       if (isNaN(d.getTime())) return iso;
-      return d.toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
+      return d.toLocaleString("en-MY", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     }
 
     function escapeHtml(str) {
