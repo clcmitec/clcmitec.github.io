@@ -11,8 +11,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/@phosphor-icons/web" defer></script>
 
-  <!-- Load Firebase SDKs Compat Layer (Realtime Database) -->
+  <!-- Load Firebase SDKs Compat Layer (Auth + Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 
   <style>
@@ -184,7 +185,17 @@
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
+    const auth = firebase.auth();
     const rtdb = firebase.database();
+
+    async function ensureWorkerAuth() {
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+    }
+
+    // Warm up silent anonymous auth on page load
+    ensureWorkerAuth().catch(err => console.warn("Initial anonymous auth:", err));
 
     function showStatus(text, isError = true) {
       const msg = document.getElementById("loginMessage");
@@ -199,6 +210,8 @@
     }
 
     async function findWorkerInRealtimeDB(docNo) {
+      await ensureWorkerAuth();
+
       // 1. Check direct key at casual_labour_profile/{docNo}
       const directSnap = await rtdb.ref("casual_labour_profile/" + docNo).get();
       if (directSnap.exists()) {
