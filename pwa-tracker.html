@@ -10,10 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Firebase App (compat), Auth, Firestore & Realtime Database SDKs -->
+  <!-- Firebase App, Auth & Realtime Database SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <style>
@@ -384,14 +383,14 @@
       <div class="auth-body">
         <div id="phoneStep">
           <label for="adminPhone">Admin Phone Number (E.164 Format)</label>
-          <input type="tel" id="adminPhone" placeholder="+60123456789" value="+16505553434" autocomplete="tel">
+          <input type="tel" id="adminPhone" placeholder="+60123456789" value="+601137087720" autocomplete="tel">
           <div id="recaptcha-container"></div>
           <button type="button" class="btn btn-primary" id="sendSmsBtn">Send SMS Code</button>
         </div>
 
         <div id="otpStep" style="display:none; margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--outline);">
           <label for="smsCode">6-Digit Verification Code</label>
-          <input type="tel" id="smsCode" inputmode="numeric" maxlength="6" placeholder="281126" autocomplete="one-time-code">
+          <input type="tel" id="smsCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">
           <button type="button" class="btn btn-primary" id="verifyOtpBtn">Verify &amp; Unlock</button>
         </div>
 
@@ -454,12 +453,19 @@
       measurementId: "G-QSCPZBF4YF"
     };
 
+    // Replace the 2 placeholder numbers below with your remaining 2 real admin numbers
+    const ADMIN_PHONES = [
+      "+601137087720",
+      "+60110000000",
+      "+60120000001",
+      "+60120000002"
+    ];
+
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
 
     const auth = firebase.auth();
-    const db = firebase.firestore();
     const rtdb = firebase.database();
 
     const authCard = document.getElementById("authCard");
@@ -500,7 +506,12 @@
     sendSmsBtn.addEventListener("click", async () => {
       const phone = adminPhoneInput.value.trim();
       if (!phone || !phone.startsWith("+")) {
-        showAuthStatus("Enter a valid phone number starting with country code (e.g. +16505553434 or +60123456789).");
+        showAuthStatus("Enter a valid phone number starting with country code (e.g. +60123456789).");
+        return;
+      }
+
+      if (!ADMIN_PHONES.includes(phone)) {
+        showAuthStatus("This phone number is not on the authorized admin list.");
         return;
       }
 
@@ -564,14 +575,24 @@
     });
 
     auth.onAuthStateChanged(user => {
-      // Only unlock dashboard for real Phone-authenticated Admin users (not anonymous workers)
-      if (user && !user.isAnonymous && user.phoneNumber) {
+      const isAdmin = Boolean(
+        user &&
+        !user.isAnonymous &&
+        user.phoneNumber &&
+        ADMIN_PHONES.includes(user.phoneNumber)
+      );
+
+      if (isAdmin) {
         authCard.style.display = "none";
         trackerDashboard.style.display = "block";
         signOutBtn.style.display = "inline-block";
         document.getElementById("adminIdentityText").textContent = `Signed in as ${user.phoneNumber}`;
         loadTrackerData();
       } else {
+        if (user && !user.isAnonymous) {
+          showAuthStatus("This phone number is not authorized as an admin.");
+          auth.signOut();
+        }
         authCard.style.display = "block";
         trackerDashboard.style.display = "none";
         signOutBtn.style.display = "none";
@@ -580,24 +601,21 @@
     });
 
     async function loadTrackerData() {
-      workerList.innerHTML = `<div class="empty-state">Syncing live install data from Firebase...</div>`;
+      workerList.innerHTML = `<div class="empty-state">Syncing live data from Realtime Database...</div>`;
 
       try {
-        // 1. Load Realtime Database install telemetry (`app_installs` node)
-        const rtdbSnap = await rtdb.ref("app_installs").once("value");
-        const installMap = rtdbSnap.val() || {};
+        const [installSnap, profileSnap] = await Promise.all([
+          rtdb.ref("app_installs").once("value"),
+          rtdb.ref("casual_labour_profile").once("value").catch(() => null)
+        ]);
 
-        // 2. Load Firestore profiles (`casual_labour_profile`)
-        const fsSnap = await db.collection("casual_labour_profile").get();
-        const profileMap = {};
-        fsSnap.forEach(doc => {
-          profileMap[doc.id] = doc.data() || {};
-        });
+        const installMap = installSnap.val() || {};
+        const profileMap = (profileSnap && profileSnap.val()) || {};
 
-        const allDocIds = new Set([...Object.keys(installMap), ...Object.keys(profileMap)]);
+        const allIds = new Set([...Object.keys(installMap), ...Object.keys(profileMap)]);
         const merged = [];
 
-        allDocIds.forEach(docNo => {
+        allIds.forEach(docNo => {
           const inst = installMap[docNo] || {};
           const prof = profileMap[docNo] || {};
           const installed = Boolean(inst.installed || inst.installed_at || inst.platform || prof.pwa_installed);
@@ -605,7 +623,7 @@
 
           merged.push({
             docNo,
-            name: prof.name_mykad || inst.name_mykad || "Unnamed Worker",
+            name: prof.name_mykad || inst.name_mykad || prof.name || inst.name || "Unnamed Worker",
             phone: prof.phone || inst.phone || "-",
             installed,
             platform,
@@ -613,7 +631,6 @@
           });
         });
 
-        // Sort installed devices first, then alphabetically
         merged.sort((a, b) => {
           if (a.installed !== b.installed) return a.installed ? -1 : 1;
           return a.name.localeCompare(b.name);
@@ -626,7 +643,7 @@
         const iosCount = installedList.length - androidCount;
 
         document.getElementById("statTotalInstalled").textContent = installedList.length;
-        document.getElementById("statTotalProfiles").textContent = fsSnap.size;
+        document.getElementById("statTotalProfiles").textContent = Object.keys(profileMap).length;
         document.getElementById("statAndroidCount").textContent = androidCount;
         document.getElementById("statIosCount").textContent = iosCount;
 
