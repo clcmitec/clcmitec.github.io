@@ -1,516 +1,682 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MITEC CL — App Install Tracker</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>MITEC Casual Labour — App Install & Admin Tracker</title>
+
+  <link rel="icon" href="https://mitec.com.my/static/img/logos/logo-footer.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <!-- Firebase App (compat), Auth, Firestore & Realtime Database SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
   <style>
     :root {
       --bg: #f4f6f9;
-      --card: #ffffff;
-      --navy: #1B365D;
-      --blue: #063e99;
+      --surface: #ffffff;
       --text: #1d1d1f;
       --muted: #51525c;
-      --border: #e1e4ea;
-      --danger: #dc2626;
+      --outline: #e1e4ea;
+      --mitec-blue: #1B365D;
+      --mitec-blue-hover: #2D68C4;
+      --mitec-accent: #0f4a82;
+      --ok: #10B981;
+      --ok-bg: rgba(16, 185, 129, 0.1);
+      --danger: #EF4444;
+      --danger-bg: rgba(239, 68, 68, 0.1);
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(9, 34, 83, 0.06);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    * {
-      box-sizing: border-box;
-      font-family: 'Inter', -apple-system, sans-serif;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; }
 
     body {
+      margin: 0;
+      font-family: var(--font);
       background: var(--bg);
       color: var(--text);
-      padding: 18px 14px 40px;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
     }
 
-    /* LOCK SCREEN */
-    .lock-screen {
-      min-height: 82vh;
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--outline);
+      padding: 14px 20px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 12px;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
     }
 
-    .lock-card {
-      width: 100%;
-      max-width: 360px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px 20px;
-      text-align: center;
-      box-shadow: 0 14px 34px rgba(27, 54, 93, 0.1);
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
 
-    .lock-card h2 {
-      font-size: 18px;
+    .brand img {
+      height: 34px;
+      width: auto;
+    }
+
+    .brand-title {
+      font-size: 15px;
       font-weight: 800;
-      color: var(--navy);
-      margin-bottom: 6px;
+      color: var(--mitec-blue);
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
     }
 
-    .lock-card p {
-      font-size: 12.5px;
+    .brand-sub {
+      font-size: 11.5px;
       color: var(--muted);
-      margin-bottom: 16px;
-    }
-
-    .pin-input {
-      width: 100%;
-      padding: 12px 14px;
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 700;
-      text-align: center;
-      letter-spacing: 0.25em;
-      margin-bottom: 10px;
-      outline: none;
-    }
-
-    .pin-input:focus {
-      border-color: var(--blue);
-    }
-
-    .lock-error {
-      min-height: 18px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--danger);
-      margin-bottom: 10px;
-    }
-
-    .tracker-app {
-      display: none;
+      font-weight: 500;
     }
 
     .wrap {
-      max-width: 720px;
-      margin: 0 auto;
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
     }
 
-    .top-bar {
-      background: linear-gradient(135deg, #063e99 0%, #1B365D 100%);
+    /* AUTH CARD */
+    .auth-card {
+      max-width: 440px;
+      margin: 36px auto;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .auth-header {
+      background: linear-gradient(135deg, #0e3581 0%, #1B365D 100%);
       color: #ffffff;
-      border-radius: 18px;
-      padding: 18px;
-      margin-bottom: 16px;
-      box-shadow: 0 10px 24px rgba(27, 54, 93, 0.2);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      padding: 24px;
+      border-bottom: 3px solid var(--mitec-accent);
     }
 
-    .top-bar h1 {
-      font-size: 18px;
+    .auth-header h1 {
+      margin: 0;
+      font-size: 19px;
       font-weight: 800;
-      margin-bottom: 4px;
     }
 
-    .top-bar p {
+    .auth-header p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .auth-body {
+      padding: 24px;
+    }
+
+    label {
+      display: block;
       font-size: 12.5px;
-      opacity: 0.9;
+      font-weight: 700;
+      color: var(--mitec-blue);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
 
-    .btn-lock {
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.3);
+    input[type="tel"], input[type="text"], input[type="search"] {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-family: var(--font);
+      border: 1px solid var(--outline);
       border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: 0.2s ease;
+    }
+
+    input:focus {
+      background: #ffffff;
+      border-color: var(--mitec-blue);
+      box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+    }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 18px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      white-space: nowrap;
+      transition: 0.2s ease;
+      font-family: var(--font);
     }
 
-    .stats {
+    .btn-primary {
+      background: var(--mitec-blue);
+      color: #ffffff;
+      margin-top: 14px;
+      box-shadow: 0 4px 12px rgba(27, 54, 93, 0.18);
+    }
+
+    .btn-primary:hover { background: var(--mitec-blue-hover); }
+    .btn-primary:disabled {
+      background: #cbd5e1;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--outline);
+      color: var(--muted);
+      padding: 8px 14px;
+      font-size: 12.5px;
+      width: auto;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .status-msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .status-msg.error {
+      display: block;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .status-msg.ok {
+      display: block;
+      background: var(--ok-bg);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    #recaptcha-container {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* TRACKER DASHBOARD */
+    #trackerDashboard { display: none; }
+
+    .hero-bar {
+      background: linear-gradient(135deg, #0e3581 0%, #1B365D 100%);
+      color: #ffffff;
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-bar h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .hero-bar p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      opacity: 0.88;
+    }
+
+    .stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
     .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
+      background: var(--surface);
+      border: 1px solid var(--outline);
       border-radius: 14px;
-      padding: 12px;
-      text-align: center;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(9, 34, 83, 0.03);
     }
 
-    .stat-num {
-      font-size: 22px;
+    .stat-val {
+      font-size: 24px;
       font-weight: 800;
-      color: var(--blue);
+      color: var(--mitec-blue);
     }
 
-    .stat-label {
+    .stat-lbl {
       font-size: 11px;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
-      margin-top: 2px;
-    }
-
-    .controls {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .search-input {
-      flex: 1;
-      min-width: 180px;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .search-input:focus {
-      border-color: var(--blue);
-    }
-
-    .btn {
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: none;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    .btn-primary {
-      background: var(--navy);
-      color: #ffffff;
-      width: 100%;
-    }
-
-    .controls .btn-primary {
-      width: auto;
-    }
-
-    .btn-secondary {
-      background: #edf2f7;
-      color: var(--navy);
+      letter-spacing: 0.4px;
+      margin-top: 4px;
     }
 
     .list-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .list-toolbar {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--outline);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .list-toolbar h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--mitec-blue);
+    }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 220px;
+      max-width: 340px;
+    }
+
+    .worker-list {
+      divide-y: 1px solid var(--outline);
     }
 
     .worker-row {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--outline);
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 12px 8px;
-      border-bottom: 1px solid #eef1f5;
+      justify-content: space-between;
+      gap: 12px;
     }
 
-    .worker-row:last-child {
-      border-bottom: none;
-    }
+    .worker-row:last-child { border-bottom: none; }
 
     .worker-name {
       font-size: 14px;
       font-weight: 700;
-      color: var(--text);
+      color: var(--mitec-blue);
     }
 
     .worker-meta {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--muted);
       margin-top: 2px;
     }
 
     .pill {
-      display: inline-block;
-      padding: 4px 9px;
-      border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: #e8f0fe;
-      color: var(--blue);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: #047857;
       white-space: nowrap;
     }
 
-    .empty-state {
-      text-align: center;
-      padding: 28px 12px;
+    .pill.offline {
+      background: #eef2f7;
       color: var(--muted);
-      font-size: 13px;
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
     }
   </style>
 </head>
 <body>
-  <!-- PIN LOCK SCREEN -->
-  <div class="lock-screen" id="lockScreen">
-    <form class="lock-card" onsubmit="unlockTracker(event)">
-      <h2>Admin Access Required</h2>
-      <p>Enter your passcode to view installed app users</p>
-      <input
-        type="password"
-        id="pinInput"
-        class="pin-input"
-        inputmode="numeric"
-        maxlength="12"
-        placeholder="••••"
-        autocomplete="off"
-        required
-      />
-      <div class="lock-error" id="lockError"></div>
-      <button type="submit" class="btn btn-primary">Unlock Tracker</button>
-    </form>
-  </div>
 
-  <!-- MAIN TRACKER APP -->
-  <div class="tracker-app" id="trackerApp">
-    <div class="wrap">
-      <div class="top-bar">
+  <header class="topbar">
+    <div class="brand">
+      <img src="https://mitec.com.my/static/img/logos/mitec-new-logo.png" alt="MITEC">
+      <div>
+        <div class="brand-title">App Install Tracker</div>
+        <div class="brand-sub">HR Casual Labour Admin Console</div>
+      </div>
+    </div>
+    <button type="button" id="signOutBtn" class="btn btn-outline" style="display:none;">Sign Out</button>
+  </header>
+
+  <div class="wrap">
+    <!-- ADMIN SMS SIGN IN -->
+    <div class="auth-card" id="authCard">
+      <div class="auth-header">
+        <h1>Admin SMS Verification</h1>
+        <p>Sign in with your authorized mobile number to unlock live install telemetry.</p>
+      </div>
+      <div class="auth-body">
+        <div id="phoneStep">
+          <label for="adminPhone">Admin Phone Number (E.164 Format)</label>
+          <input type="tel" id="adminPhone" placeholder="+60123456789" value="+16505553434" autocomplete="tel">
+          <div id="recaptcha-container"></div>
+          <button type="button" class="btn btn-primary" id="sendSmsBtn">Send SMS Code</button>
+        </div>
+
+        <div id="otpStep" style="display:none; margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--outline);">
+          <label for="smsCode">6-Digit Verification Code</label>
+          <input type="tel" id="smsCode" inputmode="numeric" maxlength="6" placeholder="281126" autocomplete="one-time-code">
+          <button type="button" class="btn btn-primary" id="verifyOtpBtn">Verify &amp; Unlock</button>
+        </div>
+
+        <div class="status-msg" id="authStatus"></div>
+      </div>
+    </div>
+
+    <!-- TRACKER DASHBOARD -->
+    <div id="trackerDashboard">
+      <div class="hero-bar">
         <div>
-          <h1>App Install Tracker</h1>
-          <p>Workers recorded with app install or standalone launch</p>
+          <h2>Installed Casual Labour Devices</h2>
+          <p id="adminIdentityText">Authenticated Admin Session</p>
         </div>
-        <button type="button" class="btn-lock" onclick="lockTracker()">Lock</button>
+        <button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);" id="refreshBtn">Refresh Data</button>
       </div>
 
-      <div class="stats">
+      <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-num" id="totalCount">-</div>
-          <div class="stat-label">Installed</div>
+          <div class="stat-val" id="statTotalInstalled">0</div>
+          <div class="stat-lbl">Installed Devices</div>
         </div>
         <div class="stat-card">
-          <div class="stat-num" id="androidCount">-</div>
-          <div class="stat-label">Android</div>
+          <div class="stat-val" id="statTotalProfiles">0</div>
+          <div class="stat-lbl">Registered Profiles</div>
         </div>
         <div class="stat-card">
-          <div class="stat-num" id="iosCount">-</div>
-          <div class="stat-label">iOS</div>
+          <div class="stat-val" id="statAndroidCount">0</div>
+          <div class="stat-lbl">Android / PWA</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statIosCount">0</div>
+          <div class="stat-lbl">iOS / Other</div>
         </div>
       </div>
 
-      <div class="controls">
-        <input
-          type="text"
-          id="searchInput"
-          class="search-input"
-          placeholder="Search name, Doc No, or platform..."
-          oninput="filterAndRender()"
-        />
-        <button type="button" class="btn btn-secondary" onclick="loadInstalledWorkers()">Refresh</button>
-        <button type="button" class="btn btn-primary" onclick="exportCsv()">Export CSV</button>
-      </div>
-
-      <div class="list-card" id="workerList">
-        <div class="empty-state">Loading app install records...</div>
+      <div class="list-card">
+        <div class="list-toolbar">
+          <h3>Worker Device Registry</h3>
+          <div class="search-wrap">
+            <input type="search" id="searchInput" placeholder="Search name, MyKAD/Passport, or platform...">
+          </div>
+        </div>
+        <div class="worker-list" id="workerList">
+          <div class="empty-state">Loading installed worker records...</div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    const ADMIN_PIN = "281126";
-    const UNLOCK_KEY = "mitec_pwa_tracker_unlocked";
-
     const firebaseConfig = {
-      apiKey: "AIzaSyA6dkB3GMqK_6ZukKPlDBhnmdSW-u06oR4",
+      apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
       authDomain: "mitec-cl-2027.firebaseapp.com",
       databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "mitec-cl-2027",
       storageBucket: "mitec-cl-2027.firebasestorage.app",
       messagingSenderId: "42229239032",
-      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d",
-      measurementId: "G-QSCPZBF4YF"
+      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d"
     };
 
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
+
+    const auth = firebase.auth();
+    const db = firebase.firestore();
     const rtdb = firebase.database();
 
-    let allInstalledWorkers = [];
-    let hasLoadedData = false;
+    const authCard = document.getElementById("authCard");
+    const trackerDashboard = document.getElementById("trackerDashboard");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const adminPhoneInput = document.getElementById("adminPhone");
+    const sendSmsBtn = document.getElementById("sendSmsBtn");
+    const otpStep = document.getElementById("otpStep");
+    const smsCodeInput = document.getElementById("smsCode");
+    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+    const authStatus = document.getElementById("authStatus");
+    const workerList = document.getElementById("workerList");
+    const searchInput = document.getElementById("searchInput");
 
-    function showUnlockedView() {
-      document.getElementById("lockScreen").style.display = "none";
-      document.getElementById("trackerApp").style.display = "block";
-      if (!hasLoadedData) {
-        hasLoadedData = true;
-        loadInstalledWorkers();
-      }
+    let confirmationResult = null;
+    let recaptchaVerifier = null;
+    let allWorkers = [];
+
+    function showAuthStatus(msg, isOk = false) {
+      authStatus.textContent = msg;
+      authStatus.className = "status-msg " + (isOk ? "ok" : "error");
     }
 
-    function unlockTracker(event) {
-      event.preventDefault();
-      const entered = document.getElementById("pinInput").value.trim();
-      const errEl = document.getElementById("lockError");
-
-      if (entered === ADMIN_PIN) {
-        errEl.textContent = "";
-        sessionStorage.setItem(UNLOCK_KEY, "1");
-        document.getElementById("pinInput").value = "";
-        showUnlockedView();
-      } else {
-        errEl.textContent = "Incorrect passcode. Please try again.";
-      }
-    }
-
-    function lockTracker() {
-      sessionStorage.removeItem(UNLOCK_KEY);
-      document.getElementById("trackerApp").style.display = "none";
-      document.getElementById("lockScreen").style.display = "flex";
-      document.getElementById("pinInput").value = "";
-      document.getElementById("lockError").textContent = "";
-    }
-
-    function toProperCase(str) {
-      return str ? String(str).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : "Unknown Worker";
-    }
-
-    function formatDate(isoString) {
-      if (!isoString) return "No timestamp";
-      const d = new Date(isoString);
-      if (isNaN(d.getTime())) return isoString;
-      return d.toLocaleString("en-MY", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-    }
-
-    async function loadInstalledWorkers() {
-      const listEl = document.getElementById("workerList");
-      listEl.innerHTML = `<div class="empty-state">Loading app install records...</div>`;
-
-      try {
-        const snap = await rtdb
-          .ref("casual_labour_profile")
-          .orderByChild("pwa_installed")
-          .equalTo(true)
-          .once("value");
-
-        const rows = [];
-        let android = 0;
-        let ios = 0;
-
-        if (snap.exists()) {
-          snap.forEach(child => {
-            const key = child.key;
-            const data = child.val();
-            if (!data || typeof data !== "object") return;
-
-            const platform = data.pwa_platform || "Other";
-            if (platform === "Android") android++;
-            if (platform === "iOS") ios++;
-
-            rows.push({
-              docNo: data.doc_no || key,
-              name: toProperCase(data.name_mykad || data.full_name || "Unknown"),
-              platform,
-              mode: data.pwa_last_seen_mode || "standalone_app",
-              updatedAt: data.pwa_updated_at || ""
-            });
-          });
+    function initRecaptcha() {
+      if (recaptchaVerifier) return;
+      recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", {
+        size: "normal",
+        callback: () => {
+          showAuthStatus("reCAPTCHA verified. Tap Send SMS Code.", true);
+        },
+        "expired-callback": () => {
+          showAuthStatus("reCAPTCHA expired. Please verify again.");
         }
-
-        rows.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-        allInstalledWorkers = rows;
-
-        document.getElementById("totalCount").textContent = rows.length;
-        document.getElementById("androidCount").textContent = android;
-        document.getElementById("iosCount").textContent = ios;
-
-        filterAndRender();
-      } catch (err) {
-        console.error(err);
-        listEl.innerHTML = `<div class="empty-state">Could not load records from Realtime Database: ${err && err.message ? err.message : "Connection error"}</div>`;
-      }
+      });
+      recaptchaVerifier.render();
     }
 
-    function getFilteredRows() {
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      if (!q) return allInstalledWorkers;
-      return allInstalledWorkers.filter(item =>
-        item.name.toLowerCase().includes(q) ||
-        String(item.docNo).toLowerCase().includes(q) ||
-        item.platform.toLowerCase().includes(q)
-      );
-    }
-
-    function filterAndRender() {
-      const listEl = document.getElementById("workerList");
-      const rows = getFilteredRows();
-
-      if (!rows.length) {
-        listEl.innerHTML = `<div class="empty-state">No matching installed users found.</div>`;
+    sendSmsBtn.addEventListener("click", async () => {
+      const phone = adminPhoneInput.value.trim();
+      if (!phone || !phone.startsWith("+")) {
+        showAuthStatus("Enter a valid phone number starting with country code (e.g. +16505553434 or +60123456789).");
         return;
       }
 
-      listEl.innerHTML = rows.map(item => `
+      sendSmsBtn.disabled = true;
+      sendSmsBtn.textContent = "Sending SMS...";
+
+      try {
+        initRecaptcha();
+        confirmationResult = await auth.signInWithPhoneNumber(phone, recaptchaVerifier);
+        otpStep.style.display = "block";
+        showAuthStatus("SMS verification code sent to " + phone + ".", true);
+        smsCodeInput.focus();
+      } catch (err) {
+        console.error("SMS send error:", err);
+        showAuthStatus("Failed to send SMS: " + err.message);
+        if (window.grecaptcha && recaptchaVerifier) {
+          recaptchaVerifier.render().then(widgetId => window.grecaptcha.reset(widgetId));
+        }
+      } finally {
+        sendSmsBtn.disabled = false;
+        sendSmsBtn.textContent = "Send SMS Code";
+      }
+    });
+
+    verifyOtpBtn.addEventListener("click", async () => {
+      const code = smsCodeInput.value.trim();
+      if (!code || code.length < 6) {
+        showAuthStatus("Please enter the 6-digit SMS verification code.");
+        return;
+      }
+      if (!confirmationResult) {
+        showAuthStatus("Please request an SMS code first.");
+        return;
+      }
+
+      verifyOtpBtn.disabled = true;
+      verifyOtpBtn.textContent = "Verifying...";
+
+      try {
+        await confirmationResult.confirm(code);
+        showAuthStatus("Verified! Unlocking tracker...", true);
+      } catch (err) {
+        console.error("OTP verify error:", err);
+        showAuthStatus("Invalid verification code: " + err.message);
+      } finally {
+        verifyOtpBtn.disabled = false;
+        verifyOtpBtn.textContent = "Verify & Unlock";
+      }
+    });
+
+    signOutBtn.addEventListener("click", async () => {
+      await auth.signOut();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      loadTrackerData();
+    });
+
+    searchInput.addEventListener("input", () => {
+      renderWorkerList(searchInput.value.trim().toLowerCase());
+    });
+
+    auth.onAuthStateChanged(user => {
+      // Only unlock dashboard for real Phone-authenticated Admin users (not anonymous workers)
+      if (user && !user.isAnonymous && user.phoneNumber) {
+        authCard.style.display = "none";
+        trackerDashboard.style.display = "block";
+        signOutBtn.style.display = "inline-block";
+        document.getElementById("adminIdentityText").textContent = `Signed in as ${user.phoneNumber}`;
+        loadTrackerData();
+      } else {
+        authCard.style.display = "block";
+        trackerDashboard.style.display = "none";
+        signOutBtn.style.display = "none";
+        initRecaptcha();
+      }
+    });
+
+    async function loadTrackerData() {
+      workerList.innerHTML = `<div class="empty-state">Syncing live install data from Firebase...</div>`;
+
+      try {
+        // 1. Load Realtime Database install telemetry (`app_installs` node)
+        const rtdbSnap = await rtdb.ref("app_installs").once("value");
+        const installMap = rtdbSnap.val() || {};
+
+        // 2. Load Firestore profiles (`casual_labour_profile`)
+        const fsSnap = await db.collection("casual_labour_profile").get();
+        const profileMap = {};
+        fsSnap.forEach(doc => {
+          profileMap[doc.id] = doc.data() || {};
+        });
+
+        const allDocIds = new Set([...Object.keys(installMap), ...Object.keys(profileMap)]);
+        const merged = [];
+
+        allDocIds.forEach(docNo => {
+          const inst = installMap[docNo] || {};
+          const prof = profileMap[docNo] || {};
+          const installed = Boolean(inst.installed || inst.installed_at || inst.platform || prof.pwa_installed);
+          const platform = inst.platform || inst.os || prof.device_platform || (installed ? "PWA / Mobile" : "Not Installed");
+
+          merged.push({
+            docNo,
+            name: prof.name_mykad || inst.name_mykad || "Unnamed Worker",
+            phone: prof.phone || inst.phone || "-",
+            installed,
+            platform,
+            lastSeen: inst.last_seen || inst.installed_at || prof.updated_at || ""
+          });
+        });
+
+        // Sort installed devices first, then alphabetically
+        merged.sort((a, b) => {
+          if (a.installed !== b.installed) return a.installed ? -1 : 1;
+          return a.name.localeCompare(b.name);
+        });
+
+        allWorkers = merged;
+
+        const installedList = merged.filter(w => w.installed);
+        const androidCount = installedList.filter(w => /android|chrome|windows|linux/i.test(w.platform)).length;
+        const iosCount = installedList.length - androidCount;
+
+        document.getElementById("statTotalInstalled").textContent = installedList.length;
+        document.getElementById("statTotalProfiles").textContent = fsSnap.size;
+        document.getElementById("statAndroidCount").textContent = androidCount;
+        document.getElementById("statIosCount").textContent = iosCount;
+
+        renderWorkerList(searchInput.value.trim().toLowerCase());
+      } catch (err) {
+        console.error("Tracker load error:", err);
+        workerList.innerHTML = `<div class="empty-state" style="color:var(--danger);">Error loading tracker data: ${err.message}</div>`;
+      }
+    }
+
+    function renderWorkerList(query) {
+      const filtered = query
+        ? allWorkers.filter(w =>
+            w.name.toLowerCase().includes(query) ||
+            w.docNo.toLowerCase().includes(query) ||
+            w.platform.toLowerCase().includes(query)
+          )
+        : allWorkers;
+
+      if (!filtered.length) {
+        workerList.innerHTML = `<div class="empty-state">No matching worker records found.</div>`;
+        return;
+      }
+
+      workerList.innerHTML = filtered.map(w => `
         <div class="worker-row">
           <div>
-            <div class="worker-name">${item.name}</div>
-            <div class="worker-meta">ID: ${item.docNo} • ${formatDate(item.updatedAt)}</div>
+            <div class="worker-name">${escapeHtml(w.name)}</div>
+            <div class="worker-meta">ID: ${escapeHtml(w.docNo)} &bull; Tel: ${escapeHtml(w.phone)}${w.lastSeen ? " &bull; " + escapeHtml(formatShortDate(w.lastSeen)) : ""}</div>
           </div>
-          <span class="pill">${item.platform}</span>
+          <span class="pill ${w.installed ? "" : "offline"}">${escapeHtml(w.platform)}</span>
         </div>
       `).join("");
     }
 
-    function exportCsv() {
-      const rows = getFilteredRows();
-      if (!rows.length) return;
-
-      const headers = ["Name", "Doc No", "Platform", "Mode", "Updated At"];
-      const csvLines = [
-        headers.join(","),
-        ...rows.map(r => [
-          `"${String(r.name).replace(/"/g, '""')}"`,
-          `"${String(r.docNo).replace(/"/g, '""')}"`,
-          `"${String(r.platform).replace(/"/g, '""')}"`,
-          `"${String(r.mode).replace(/"/g, '""')}"`,
-          `"${String(r.updatedAt).replace(/"/g, '""')}"`
-        ].join(","))
-      ];
-
-      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "mitec-pwa-installed.csv";
-      a.click();
-      URL.revokeObjectURL(url);
+    function formatShortDate(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
     }
 
-    if (sessionStorage.getItem(UNLOCK_KEY) === "1") {
-      showUnlockedView();
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
   </script>
 </body>
