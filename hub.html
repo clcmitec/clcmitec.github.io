@@ -14,8 +14,11 @@
   <!-- Phosphor Icons -->
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
-  <!-- Supabase JS Client Library -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Firebase App (compat), Auth, Firestore & Realtime Database SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <!-- Google Tag -->
   <script defer src="https://www.googletagmanager.com/gtag/js?id=G-S3RRBZB4NJ"></script>
@@ -778,21 +781,30 @@
     <p class="footer-meta">© MITEC. All rights reserved.</p>
   </footer>
 
-  <!-- SCRIPT LOGIC (PERSONALIZED SUPABASE ANALYTICS & LOW-EGRESS CACHING) -->
+  <!-- SCRIPT LOGIC (FIREBASE ANALYTICS, SILENT ANONYMOUS AUTH & LOW-READ CACHING) -->
   <script>
-    const SUPABASE_URL = "https://oikkdqutclltliaioand.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wtA2_Kg9OluSwrxfU9sEIQ_ZxkBikmo";
-    let supabaseClient = null;
+    const firebaseConfig = {
+      apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
+      authDomain: "mitec-cl-2027.firebaseapp.com",
+      databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "mitec-cl-2027",
+      storageBucket: "mitec-cl-2027.firebasestorage.app",
+      messagingSenderId: "42229239032",
+      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d"
+    };
 
-    function getSupabase() {
-      if (!supabaseClient) {
-        if (window.supabase && typeof window.supabase.createClient === 'function') {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-        } else {
-          throw new Error("Supabase SDK not loaded properly");
-        }
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const rtdb = firebase.database();
+
+    async function ensureWorkerAuth() {
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
       }
-      return supabaseClient;
     }
 
     function toggleSideNav() {
@@ -830,7 +842,7 @@
         return;
       }
 
-      // User-specific 2-minute cache check to minimize network egress
+      // User-specific 2-minute cache check to minimize Firestore/RTDB reads
       const cachedStats = sessionStorage.getItem(`hub_stats_cache_${docNo}`);
       const cachedTime = sessionStorage.getItem(`hub_stats_time_${docNo}`);
       const now = new Date().getTime();
@@ -841,21 +853,43 @@
       }
 
       try {
-        const client = getSupabase();
-        
-        // Direct call to personal analytics RPC
-        const { data, error } = await client.rpc('get_user_hub_analytics', { p_doc_no: docNo });
+        await ensureWorkerAuth();
 
-        if (!error && data && data.ok) {
-          sessionStorage.setItem(`hub_stats_cache_${docNo}`, JSON.stringify(data));
-          sessionStorage.setItem(`hub_stats_time_${docNo}`, String(now));
-          renderHubData(data);
+        // Check dedicated analytics doc in Firestore first, then fall back to profile doc fields
+        let stats = null;
+        const analyticsSnap = await db.collection("user_hub_analytics").doc(docNo).get();
+
+        if (analyticsSnap.exists) {
+          const d = analyticsSnap.data() || {};
+          stats = d.stats ? d.stats : {
+            unclaimedHours: d.unclaimedHours ?? d.unclaimed_hours ?? 0,
+            unredeemedVouchers: d.unredeemedVouchers ?? d.unredeemed_vouchers ?? 0,
+            incompleteAttendance: d.incompleteAttendance ?? d.incomplete_attendance ?? 0,
+            todaysPayout: d.todaysPayout ?? d.todays_payout ?? 0
+          };
         } else {
-          console.error("RPC Error:", error);
+          const profileSnap = await db.collection("casual_labour_profile").doc(docNo).get();
+          if (profileSnap.exists) {
+            const p = profileSnap.data() || {};
+            stats = {
+              unclaimedHours: p.unclaimedHours ?? p.unclaimed_hours ?? 0,
+              unredeemedVouchers: p.unredeemedVouchers ?? p.unredeemed_vouchers ?? 0,
+              incompleteAttendance: p.incompleteAttendance ?? p.incomplete_attendance ?? 0,
+              todaysPayout: p.todaysPayout ?? p.todays_payout ?? 0
+            };
+          }
+        }
+
+        if (stats) {
+          const payload = { ok: true, stats };
+          sessionStorage.setItem(`hub_stats_cache_${docNo}`, JSON.stringify(payload));
+          sessionStorage.setItem(`hub_stats_time_${docNo}`, String(now));
+          renderHubData(payload);
+        } else {
           showFallbackNotice();
         }
       } catch (err) {
-        console.error("Failed to fetch user analytics:", err);
+        console.error("Failed to fetch user analytics from Firebase:", err);
         showFallbackNotice();
       }
     }
@@ -865,7 +899,7 @@
         document.getElementById("statUnclaimed").textContent = (data.stats.unclaimedHours !== undefined ? data.stats.unclaimedHours : 0) + " hrs";
         document.getElementById("statUnredeemed").textContent = data.stats.unredeemedVouchers !== undefined ? data.stats.unredeemedVouchers : "0";
         document.getElementById("statIncomplete").textContent = data.stats.incompleteAttendance !== undefined ? data.stats.incompleteAttendance : "0";
-        
+
         // Calculate Payout Amount & Toggle Highlight
         const payoutAmount = Number(data.stats.todaysPayout || 0);
         document.getElementById("statPayout").textContent = "RM " + payoutAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -907,7 +941,12 @@
       }
     }
 
-    function logout() {
+    async function logout() {
+      try {
+        await auth.signOut();
+      } catch (e) {
+        console.warn("Sign out error:", e);
+      }
       localStorage.clear();
       sessionStorage.clear();
       window.location.href = "index.html";
