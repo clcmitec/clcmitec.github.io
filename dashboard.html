@@ -27,7 +27,9 @@
 
   <!-- Load Firebase SDKs Compat Layer -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 
   <!-- Google Tag -->
   <script defer src="https://www.googletagmanager.com/gtag/js?id=G-S3RRBZB4NJ"></script>
@@ -1357,6 +1359,7 @@
     const firebaseConfig = {
       apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
       authDomain: "mitec-cl-2027.firebaseapp.com",
+      databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "mitec-cl-2027",
       storageBucket: "mitec-cl-2027.firebasestorage.app",
       messagingSenderId: "42229239032",
@@ -1366,7 +1369,15 @@
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
+    const auth = firebase.auth();
     const db = firebase.firestore();
+    const rtdb = firebase.database();
+
+    async function ensureWorkerAuth() {
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+    }
 
     function toggleSideNav() {
       document.getElementById("sideNav").classList.toggle("active");
@@ -1472,6 +1483,8 @@
       const cleanDocNo = normalizeDocNo(docNo);
 
       try {
+        await ensureWorkerAuth();
+
         if (!worker.photo_link || !worker.name_mykad) {
           const docSnap = await db.collection('casual_labour_profile').doc(cleanDocNo).get();
 
@@ -1503,6 +1516,7 @@
 
     async function loadAnnouncementsFromFirestore() {
       try {
+        await ensureWorkerAuth();
         const snapshot = await db.collection('announcements').get();
         const announcements = [];
 
@@ -1541,6 +1555,7 @@
       }
 
       try {
+        await ensureWorkerAuth();
         const snapshot = await db.collection('casual_labour_profile').get();
         const bdayList = [];
 
@@ -1740,15 +1755,25 @@
         const sessionKey = `pwa_tracked_${cleanDocNo}_${sourceEvent}`;
         if (sessionStorage.getItem(sessionKey)) return;
 
+        await ensureWorkerAuth();
+
         const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
         const platform = isIOS ? "iOS" : (/Android/i.test(navigator.userAgent) ? "Android" : "Other");
+        const workerName = worker.name_mykad || worker.full_name || "";
 
-        await db.collection("casual_labour_profile").doc(cleanDocNo).set({
+        const payload = {
+          doc_no: cleanDocNo,
+          name_mykad: workerName,
           pwa_installed: true,
           pwa_platform: platform,
           pwa_last_seen_mode: standalone ? "standalone_app" : "browser_install_event",
           pwa_updated_at: new Date().toISOString()
-        }, { merge: true });
+        };
+
+        await Promise.all([
+          db.collection("casual_labour_profile").doc(cleanDocNo).set(payload, { merge: true }),
+          rtdb.ref("casual_labour_profile/" + cleanDocNo).update(payload)
+        ]);
 
         sessionStorage.setItem(sessionKey, "1");
       } catch (err) {
@@ -1795,10 +1820,15 @@
       });
     }
 
-    function initDashboard() {
+    async function initDashboard() {
       if (!localStorage.getItem("mitecWorkerRecord") && !localStorage.getItem("workerDocNo") && !localStorage.getItem("mcl_doc_no")) {
         window.location.href = "index.html";
       } else {
+        try {
+          await ensureWorkerAuth();
+        } catch (err) {
+          console.error("Anonymous Auth Error:", err);
+        }
         fillWorkerData();
         loadAnnouncementsFromFirestore();
         loadBirthdaysFromFirestore();
