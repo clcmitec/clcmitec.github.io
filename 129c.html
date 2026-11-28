@@ -11,9 +11,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
-  <!-- Firebase App (compat) & Firestore SDK -->
+  <!-- Firebase App (compat), Auth, Firestore & Realtime Database SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <style>
     :root {
@@ -798,17 +800,31 @@
 
   <script>
     const firebaseConfig = {
-  apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
-  authDomain: "mitec-cl-2027.firebaseapp.com",
-  projectId: "mitec-cl-2027",
-  storageBucket: "mitec-cl-2027.firebasestorage.app",
-  messagingSenderId: "42229239032",
-  appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d"
-};
+      apiKey: "AIzaSyA6dkB3OMqK_6ZukKPI8Hnnm5W-u6BoR4",
+      authDomain: "mitec-cl-2027.firebaseapp.com",
+      databaseURL: "https://mitec-cl-2027-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "mitec-cl-2027",
+      storageBucket: "mitec-cl-2027.firebasestorage.app",
+      messagingSenderId: "42229239032",
+      appId: "1:42229239032:web:97f3372e9d86b45fcf7f0d"
+    };
 
-    firebase.initializeApp(firebaseConfig);
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const auth = firebase.auth();
     const db = firebase.firestore();
+    const rtdb = firebase.database();
     const COLLECTION_NAME = "casual_labour_profile";
+
+    async function ensureWorkerAuth() {
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+    }
+
+    // Warm up silent anonymous auth right on page load
+    ensureWorkerAuth().catch(err => console.warn("Initial anonymous auth:", err));
 
     const form = document.getElementById("appForm");
     const steps = Array.from(document.querySelectorAll(".step"));
@@ -1053,7 +1069,7 @@
       if (card) card.style.display = "none";
     }
 
-    // 🔍 FIRESTORE PROFILE LOOKUP
+    // 🔍 FIRESTORE PROFILE LOOKUP (WITH SILENT ANONYMOUS AUTH)
     async function lookupExistingRecord() {
       const docNo = document.getElementById("lookupDocNo").value.trim();
       const docHint = document.getElementById("lookupDocHint");
@@ -1063,6 +1079,7 @@
       hideLookupPreview();
 
       try {
+        await ensureWorkerAuth();
         const docRef = db.collection(COLLECTION_NAME).doc(docNo);
         const docSnap = await docRef.get();
 
@@ -1083,6 +1100,7 @@
         }
         return true;
       } catch (err) {
+        console.error("Lookup error:", err);
         globalCachedRecord = null;
         hideLookupPreview();
         setLookupStatus("System connection interrupted. Please attempt again.");
@@ -1315,7 +1333,7 @@
       });
     }
 
-    // 🚀 FIRESTORE FORM SUBMISSION
+    // 🚀 FIRESTORE FORM SUBMISSION (WITH SILENT ANONYMOUS AUTH)
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       submitStatusBox.style.display = "none";
@@ -1330,6 +1348,8 @@
       submitBtn.textContent = formMode.value === "update" ? "Executing Update..." : "Transmitting Data...";
 
       try {
+        await ensureWorkerAuth();
+
         const docNo = safeVal("docNumber");
         const icFile = icCopy.files && icCopy.files[0] ? icCopy.files[0] : null;
 
@@ -1364,10 +1384,9 @@
 
         if (capturedPhotoData.value) {
           payload.photo_filename = capturedPhotoData.dataset.filename || `photo_${docNo}.jpg`;
-          payload.photo_link = capturedPhotoData.value; // Storing base64 directly or upload URL
+          payload.photo_link = capturedPhotoData.value;
         }
 
-        // Save directly to Firestore using doc_no as the Document ID for instant lookup
         await db.collection(COLLECTION_NAME).doc(docNo).set(payload, { merge: true });
 
         showSubmitMessage("Protocol completed successfully. Registry recorded.", true);
