@@ -2,8 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>MITEC — Booking Manager | Google Sheets Console</title>
+
+  <!-- PWA Meta Tags & Manifest -->
+  <link rel="manifest" href="./manager-manifest.json">
+  <meta name="theme-color" content="#0a4494">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MITEC Manager">
+  <link rel="apple-touch-icon" href="https://mitec.com.my/static/img/logos/logo-footer.png">
+  <link rel="icon" href="https://mitec.com.my/static/img/logos/logo-footer.png" type="image/png">
+
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
   <!-- Google Tag -->
@@ -49,10 +60,28 @@
       --font-main: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
-    body { background-color: var(--bg-slate); font-family: var(--font-main); color: var(--text-main); line-height: 1.5; padding-bottom: 60px; }
+    * { box-sizing: border-box; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-slate);
+      font-family: var(--font-main);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+      overscroll-behavior-y: contain;
+    }
 
-    .top-bar { background: var(--mitec-black); color: #888; font-size: 0.75rem; padding: 0.5rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222; text-transform: uppercase; font-weight: 700; }
+    .top-bar {
+      background: var(--mitec-black);
+      color: #888;
+      font-size: 0.75rem;
+      padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1.5rem 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #222;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
     .top-bar-left { display: flex; align-items: center; gap: 8px; color: #aaa; }
     .live-dot { width: 8px; height: 8px; background: var(--mitec-blue-hover); border-radius: 50%; display: inline-block; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
@@ -60,14 +89,96 @@
     .main-nav { position: sticky; top: 0; z-index: 1100; background: var(--mitec-dark-nav); color: var(--text-light); padding: 0.75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
     .brand-container { display: flex; align-items: center; gap: 12px; }
     .brand-img { height: 28px; width: auto; display: block; filter: brightness(0) invert(1); }
-    .user-profile-tag { font-size: 10px; font-weight: 800; color: #fff; text-transform: uppercase; background: var(--mitec-blue-hover); padding: 4px 10px; border-radius: 4px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-right-group { display: flex; align-items: center; gap: 8px; }
+    .user-profile-tag { font-size: 10px; font-weight: 800; color: #fff; text-transform: uppercase; background: var(--mitec-blue-hover); padding: 4px 10px; border-radius: 4px; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn-install-header {
+      background: #facc15;
+      color: #0f172a;
+      border: none;
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
 
     .tab-bar { display: flex; background: var(--mitec-black); border-bottom: 1px solid #2a2a2a; position: sticky; top: 51px; z-index: 1000; padding: 0 1rem; }
-    .tab-item { flex: 1; text-align: center; padding: 14px 0; font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; cursor: pointer; border-bottom: 3px solid transparent; transition: 0.2s; }
+    .tab-item { flex: 1; text-align: center; padding: 14px 0; font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; cursor: pointer; border-bottom: 3px solid transparent; transition: 0.2s; user-select: none; }
     .tab-item:hover { color: #fff; }
     .tab-item.active { color: #fff; border-bottom-color: var(--mitec-blue-hover); }
 
     .container { max-width: 1000px; margin: 0 auto; padding: 20px 15px; }
+
+    /* PWA INSTALL BANNER */
+    .pwa-banner {
+      display: none;
+      background: linear-gradient(135deg, #0a4494 0%, #054db3 100%);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(10, 68, 148, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .pwa-banner-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .pwa-banner-info { display: flex; align-items: center; gap: 12px; }
+    .pwa-banner-icon { width: 40px; height: 40px; background: #fff; border-radius: 8px; padding: 5px; object-fit: contain; }
+    .pwa-banner-title { font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.3px; }
+    .pwa-banner-sub { font-size: 11px; opacity: 0.9; }
+    .pwa-banner-btns { display: flex; gap: 8px; }
+    .btn-pwa-install { background: #ffffff; color: var(--mitec-dark-nav); border: none; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    .btn-pwa-dismiss { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); font-size: 11px; font-weight: 700; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+
+    /* iOS / MANUAL GUIDE MODAL */
+    #pwa-guide-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 6500;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pwa-guide-card {
+      background: #fff;
+      width: 100%;
+      max-width: 390px;
+      border-radius: 12px;
+      padding: 22px;
+      border-top: 4px solid var(--mitec-blue);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .pwa-guide-step {
+      background: #f8fafc;
+      border: 1px solid var(--border-thin);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pwa-step-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--mitec-blue);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
 
     #login-overlay { position: fixed; inset: 0; background: var(--mitec-black); z-index: 5500; display: none; align-items: center; justify-content: center; padding: 20px; }
     .login-card { background: #fff; width: 100%; max-width: 400px; border-radius: 12px; padding: 36px 28px; border: 1px solid var(--border-thin); box-shadow: 0 20px 40px rgba(0,0,0,0.3); text-align: center; }
@@ -187,7 +298,7 @@
     .view-drawable-name:hover { color: var(--mitec-blue-hover); text-decoration: underline; }
 
     .drawer-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(2px); z-index: 2000; display: none; align-items: flex-end; }
-    .drawer-content { background: #fff; width: 100%; max-height: 85vh; border-top-left-radius: 16px; border-top-right-radius: 16px; padding: 26px 22px; overflow-y: auto; border-top: 4px solid var(--mitec-blue); }
+    .drawer-content { background: #fff; width: 100%; max-height: 85vh; border-top-left-radius: 16px; border-top-right-radius: 16px; padding: 26px 22px calc(26px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; border-top: 4px solid var(--mitec-blue); }
     .drawer-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; border-bottom: 1px solid var(--border-thin); padding-bottom: 14px; }
     .drawer-header h2 { font-size: 18px; margin: 0; font-weight: 900; text-transform: uppercase; display: flex; flex-direction: column; gap: 4px; }
     .drawer-meta-subtitle { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
@@ -230,7 +341,12 @@
     <div class="brand-container">
       <img class="brand-img" src="https://mitec.com.my/static/img/logos/logo-footer.png" alt="MITEC">
     </div>
-    <div id="adminUserDisplayTag" class="user-profile-tag">SUPER ADMIN</div>
+    <div class="nav-right-group">
+      <button type="button" id="headerInstallBtn" class="btn-install-header" onclick="triggerManagerPwaInstall()">
+        <i class="ph-bold ph-download-simple"></i> Install App
+      </button>
+      <div id="adminUserDisplayTag" class="user-profile-tag">SUPER ADMIN</div>
+    </div>
   </nav>
 
   <!-- NAVIGATION TAB BAR -->
@@ -263,6 +379,23 @@
   </div>
 
   <div class="container">
+
+    <!-- PWA INSTALL BANNER -->
+    <div id="managerPwaBanner" class="pwa-banner">
+      <div class="pwa-banner-row">
+        <div class="pwa-banner-info">
+          <img src="https://mitec.com.my/static/img/logos/logo-footer.png" alt="MITEC" class="pwa-banner-icon">
+          <div>
+            <div class="pwa-banner-title">Install MITEC Booking Manager App</div>
+            <div class="pwa-banner-sub">Pin the Operations Console to your Home Screen for 1-tap full-screen access.</div>
+          </div>
+        </div>
+        <div class="pwa-banner-btns">
+          <button type="button" class="btn-pwa-install" onclick="triggerManagerPwaInstall()">Install Now</button>
+          <button type="button" class="btn-pwa-dismiss" onclick="dismissManagerPwaBanner()">Later</button>
+        </div>
+      </div>
+    </div>
 
     <!-- PAGE 1: STATISTICS & DEPLOYMENT -->
     <div id="page-1" class="app-page active">
@@ -374,6 +507,26 @@
 
   </div>
 
+  <!-- MANUAL / iOS PWA INSTALL GUIDE MODAL -->
+  <div id="pwa-guide-modal" onclick="closeManagerPwaGuide()">
+    <div class="pwa-guide-card" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:15px; font-weight:900; text-transform:uppercase;">Add Console to Home Screen</h3>
+        <button type="button" onclick="closeManagerPwaGuide()" style="border:none; background:#f1f5f9; width:28px; height:28px; border-radius:6px; font-weight:900; cursor:pointer;">✕</button>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">Install this Operations Console as a standalone app:</p>
+      <div class="pwa-guide-step">
+        <span class="pwa-step-badge">1</span>
+        <span>Tap your browser's menu <b>(⋮)</b> at the top right or <b>Share (□↑)</b> at the bottom.</span>
+      </div>
+      <div class="pwa-guide-step">
+        <span class="pwa-step-badge">2</span>
+        <span>Select <b>"Install App"</b> or <b>"Add to Home Screen"</b> and confirm.</span>
+      </div>
+      <button type="button" class="btn-submit-shift" style="height:42px; margin-top:4px;" onclick="closeManagerPwaGuide()">Got It</button>
+    </div>
+  </div>
+
   <!-- LIGHTBOX MODAL -->
   <div id="image-lightbox-modal" onclick="closeImageLightbox()">
     <button class="lightbox-close-btn" onclick="closeImageLightbox()"><i class="ph ph-x"></i></button>
@@ -460,13 +613,79 @@
     // STANDALONE GOOGLE APPS SCRIPT WEB APP URL
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzC2Ph-9BDIN01POgnavX9FGPiJJ52owdseiQ9fIWMJoqGHAiI1RLpGnomFhNaAqZkT/exec";
 
+    // PWA INSTALL & SERVICE WORKER SETUP
+    let deferredManagerPrompt = null;
+    const MGR_PWA_SNOOZE_KEY = "mitec_mgr_pwa_snoozed_until";
+
+    function isStandalonePwa() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function initPwaUi() {
+      if (isStandalonePwa()) {
+        document.getElementById("headerInstallBtn").style.display = "none";
+        document.getElementById("managerPwaBanner").style.display = "none";
+        return;
+      }
+      const snoozedUntil = parseInt(localStorage.getItem(MGR_PWA_SNOOZE_KEY) || "0", 10);
+      if (Date.now() > snoozedUntil) {
+        document.getElementById("managerPwaBanner").style.display = "block";
+      }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredManagerPrompt = e;
+      if (!isStandalonePwa()) {
+        document.getElementById("managerPwaBanner").style.display = "block";
+        document.getElementById("headerInstallBtn").style.display = "inline-flex";
+      }
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredManagerPrompt = null;
+      document.getElementById("managerPwaBanner").style.display = "none";
+      document.getElementById("headerInstallBtn").style.display = "none";
+    });
+
+    async function triggerManagerPwaInstall() {
+      if (deferredManagerPrompt) {
+        deferredManagerPrompt.prompt();
+        const { outcome } = await deferredManagerPrompt.userChoice;
+        deferredManagerPrompt = null;
+        if (outcome === "accepted") {
+          document.getElementById("managerPwaBanner").style.display = "none";
+          document.getElementById("headerInstallBtn").style.display = "none";
+        }
+      } else {
+        document.getElementById("pwa-guide-modal").style.display = "flex";
+      }
+    }
+
+    function dismissManagerPwaBanner() {
+      localStorage.setItem(MGR_PWA_SNOOZE_KEY, String(Date.now() + 2 * 60 * 60 * 1000));
+      document.getElementById("managerPwaBanner").style.display = "none";
+    }
+
+    function closeManagerPwaGuide() {
+      document.getElementById("pwa-guide-modal").style.display = "none";
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js")
+          .then(reg => console.log("Booking Manager SW Registered:", reg.scope))
+          .catch(err => console.warn("SW Registration skipped:", err));
+      });
+    }
+
     let activeAdminKey = null;
     let cachedShifts = [];
     let cachedBookings = [];
 
-    let currentActiveFilter = "ALL"; 
-    let calSelectedDateStr = null;   
-    let calSelectedShiftId = null;   
+    let currentActiveFilter = "ALL";
+    let calSelectedDateStr = null;
+    let calSelectedShiftId = null;
 
     let editModeShift = false;
     let editingShiftId = null;
@@ -476,6 +695,8 @@
     let calYear = calDate.getFullYear();
 
     window.onload = () => {
+      initPwaUi();
+
       let sessionKey = null;
       try {
         sessionKey = localStorage.getItem("mitec_admin_key") || localStorage.getItem("mcl_doc_no");
@@ -510,10 +731,10 @@
     }
 
     function switchTab(tabIndex) {
-      for (let i = 1; i <= 3; i++) { 
+      for (let i = 1; i <= 3; i++) {
         document.getElementById(`tab-btn-${i}`).classList.toggle('active', i === tabIndex);
-        document.getElementById(`page-${i}`).classList.toggle('active', i === tabIndex);       
-      }     
+        document.getElementById(`page-${i}`).classList.toggle('active', i === tabIndex);
+      }
       if (tabIndex === 2) {
         populateDatabaseConsoleFilters();
         renderDatabaseTableConsole();
@@ -521,21 +742,21 @@
       if (tabIndex === 3) {
         populateWorkerManagerShifts();
       }
-    }      
+    }
 
     function isPassportHolder(userId) {
       if (!userId) return false;
       return /^[a-zA-Z]/.test(String(userId).trim().replace(/^'/, ''));
     }
 
-    function formatPhoneForDialing(phone) {       
-      if (!phone) return '';       
-      let cleaned = String(phone).replace(/[^0-9+]/g, '');       
-      if (!cleaned) return '';       
-      if (cleaned.startsWith('60')) return '+' + cleaned;       
-      if (!cleaned.startsWith('+') && !cleaned.startsWith('0')) return '+' + cleaned;       
-      return cleaned;     
-    }      
+    function formatPhoneForDialing(phone) {
+      if (!phone) return '';
+      let cleaned = String(phone).replace(/[^0-9+]/g, '');
+      if (!cleaned) return '';
+      if (cleaned.startsWith('60')) return '+' + cleaned;
+      if (!cleaned.startsWith('+') && !cleaned.startsWith('0')) return '+' + cleaned;
+      return cleaned;
+    }
 
     function normalizeDateToDot(rawDate) {
       if (!rawDate) return '';
@@ -586,15 +807,15 @@
       return d <= today;
     }
 
-    function formatAttendanceTime(timeVal) {       
-      if (!timeVal) return "";       
-      let str = String(timeVal).trim().replace(/^'/, '');       
-      if (str.includes("1899") || str.includes("GMT")) {         
-        try {           
-          let d = new Date(str);           
-          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;         
-        } catch(e) { return str; }       
-      }       
+    function formatAttendanceTime(timeVal) {
+      if (!timeVal) return "";
+      let str = String(timeVal).trim().replace(/^'/, '');
+      if (str.includes("1899") || str.includes("GMT")) {
+        try {
+          let d = new Date(str);
+          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        } catch(e) { return str; }
+      }
       let cleanDigits = str.replace(/[^0-9]/g, "");
       if (cleanDigits.length === 4 && !str.includes(":")) {
         return cleanDigits.substring(0, 2) + ":" + cleanDigits.substring(2, 4);
@@ -614,7 +835,7 @@
           }
         } catch(e) {}
       }
-      return str; 
+      return str;
     }
 
     // FETCH ALL DATA FROM GOOGLE APPS SCRIPT WEB APP
@@ -632,7 +853,6 @@
         const rawProfiles = data.profiles || [];
         const rawBookings = data.bookings || [];
 
-        // Map casual profiles
         const workerMap = {};
         rawProfiles.forEach(p => {
           let rawDoc = String(p.doc_no || '').trim().replace(/^'/, '');
@@ -684,7 +904,7 @@
         }
 
         updateMatrixNumbers(calSelectedDateStr, calSelectedShiftId);
-        renderStatisticsPage(); 
+        renderStatisticsPage();
         populateDatabaseConsoleFilters();
         renderDatabaseTableConsole();
         populateWorkerManagerShifts();
@@ -731,7 +951,7 @@
       document.getElementById('dash-txt-cap').textContent = totalCap;
       document.getElementById('dash-txt-conf').textContent = totalConf;
       document.getElementById('dash-txt-wait').textContent = totalWait;
-      document.getElementById('dash-txt-pres').textContent = `${totalPres} / ${totalCap}`;        
+      document.getElementById('dash-txt-pres').textContent = `${totalPres} / ${totalCap}`;
       document.getElementById("matrixFilterActiveLabel").innerHTML = `${labelScope} <span class="matrix-title-badge">${badgeScope}</span>`;
     }
 
@@ -741,7 +961,7 @@
       document.getElementById('tile-conf').classList.toggle('selected', filterType === 'CONF');
       document.getElementById('tile-wait').classList.toggle('selected', filterType === 'WAIT');
       document.getElementById('tile-pres').classList.toggle('selected', filterType === 'PRES');
-      renderStatisticsPage(); 
+      renderStatisticsPage();
     }
 
     function renderStatisticsPage() {
@@ -774,7 +994,7 @@
 
     function selectCalDate(dateStr) {
       calSelectedDateStr = (calSelectedDateStr === dateStr) ? null : dateStr;
-      calSelectedShiftId = null; 
+      calSelectedShiftId = null;
       updateMatrixNumbers(calSelectedDateStr, calSelectedShiftId);
       renderCalendarGrid();
       renderSelectedDateDetails();
@@ -1132,7 +1352,7 @@
             <h2 class="wm-header-title" style="margin:0 0 6px 0;">${shift.dept}</h2>
             <div class="wm-meta-line"><i class="ph ph-fingerprint"></i> Shift ID: <b>${shift.id}</b></div>
             <div class="wm-meta-line"><i class="ph ph-calendar"></i> Date: <b>${shift.date} (${formatAttendanceTime(shift.time)})</b></div>
-            <div class="wm-meta-line"><i class="ph ph-users-three"></i> Capacity: <b>{shift.slots} Slots</b></div>
+            <div class="wm-meta-line"><i class="ph ph-users-three"></i> Capacity: <b>${shift.slots} Slots</b></div>
           </div>
           <button class="btn-download-roster" onclick="downloadRosterCSV('${shift.id}')"><i class="ph ph-download-simple"></i></button>
         </div>
@@ -1151,7 +1371,6 @@
           const selectClass = isConf ? "status-confirmed" : "status-waitlist";
           const photoUrl = w.photo_url || defaultSilhouette;
           const dialable = formatPhoneForDialing(w.phone);
-          const isClockedIn = formatFullTimestamp(w.attendance) !== "No Show";
           const safeName = w.worker_name.replace(/'/g, "\\'");
 
           html += `<tr><td>
@@ -1174,7 +1393,6 @@
           </td><td style="text-align:center;">
             <div style="display:flex; gap:6px; justify-content:center;">
               ${dialable ? `<a href="tel:${dialable}" class="btn-call-action"><i class="ph ph-phone"></i> CALL</a>` : ''}
-              
             </div>
           </td></tr>`;
         });
@@ -1242,7 +1460,7 @@
         </tr>`;
       });
 
-      document.getElementById('wp-drawer-meta').innerHTML = `<span>${isPassportHolder(cleanId) ? 'Passport' : 'MyKad'} ID: <b>${cleanId}</b></span><span><b>{noShows} No-Shows</b> out of <b>{totalConfirmed} Confirmed</b></span>`;
+      document.getElementById('wp-drawer-meta').innerHTML = `<span>${isPassportHolder(cleanId) ? 'Passport' : 'MyKad'} ID: <b>${cleanId}</b></span><span><b>${noShows} No-Shows</b> out of <b>${totalConfirmed} Confirmed</b></span>`;
       document.getElementById('wp-drawer-table-body').innerHTML = markup || `<tr><td colspan="3" style="text-align:center; padding:20px; color:var(--text-muted);">No history found.</td></tr>`;
       document.getElementById('worker-profile-drawer').style.display = 'flex';
     }
